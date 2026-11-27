@@ -95,7 +95,23 @@ Recarregue a página: as tarefas cadastradas, editadas e excluídas continuam co
 
 > **Não use `docker compose down -v` neste teste:** o `-v` apaga o volume e todos os dados.
 
-## 6. Para explicar ao professor
+## 6. Teste automático
+
+Para conferir tudo de uma vez antes da aula, com os containers no ar:
+
+```bash
+bash testar.sh
+```
+
+O script faz 19 verificações: containers, rede, volume, porta do banco fechada, DNS entre os containers, tabela criada pelo `init.sql`, cadastrar, listar, marcar como concluída, recusar status inválido, gravação no PostgreSQL e persistência após `docker compose down` + `up -d`. No final ele apaga a tarefa de teste que criou. O resultado esperado é:
+
+```
+Resultado: 19 passaram, 0 falharam.
+```
+
+Ele serve para você conferir o ambiente. Na apresentação, faça os testes à mão (seções 4 e 5), como o professor pede.
+
+## 7. Para explicar ao professor
 
 - **Dockerfile:** parte do `node:22-alpine`, copia primeiro o `package.json` (para aproveitar o cache: se só o código mudar, o `npm install` não roda de novo), instala só as dependências de produção, copia o código e inicia com `npm start`. Roda com o usuário `node`, e não como root.
 - **.dockerignore:** deixa a imagem menor e evita levar para dentro dela o `node_modules` do Windows, o `.env` com senhas e o `.git`.
@@ -106,7 +122,7 @@ Recarregue a página: as tarefas cadastradas, editadas e excluídas continuam co
 - **healthcheck + depends_on:** o `depends_on` sozinho só espera o container do banco *iniciar*. Com `condition: service_healthy`, o app espera o `pg_isready` confirmar que o banco já aceita conexões.
 - **restart: unless-stopped:** se um container cair, o Docker o religa. Isso foi testado: ao reiniciar o banco com o app no ar, o app caiu (o código não trata a queda da conexão) e o Docker o religou sozinho.
 
-## 7. Problemas comuns
+## 8. Problemas comuns
 
 | Sintoma | Solução |
 |---|---|
@@ -116,4 +132,6 @@ Recarregue a página: as tarefas cadastradas, editadas e excluídas continuam co
 | Página abre mas dá erro / tabela `tarefas` não existe | O volume foi criado antes, com o banco vazio ou com outro script. **Fora do teste de persistência**, apague e recrie: `docker compose down -v` e depois `docker compose up -d`. Isso apaga os dados. |
 | Alterei um arquivo e nada mudou | O código fica dentro da imagem: `docker compose up -d --build`. |
 | `the input device is not a TTY` no Git Bash | Use `docker compose exec -T ...` (como no item 4) ou coloque `winpty` antes do comando. |
+| `failed to connect to the docker API at npipe:////./pipe/docker_engine` | O Docker Desktop não está rodando. Abra, espere "Engine running" e confira com `docker version` (precisa aparecer `Server: Docker Desktop`). |
+| `$'\r': command not found` ao rodar `bash testar.sh` | O arquivo foi baixado com fim de linha do Windows. Rode `git pull` (o `.gitattributes` corrige) ou `sed -i 's/\r$//' testar.sh`. |
 | Ver o que deu errado | `docker compose logs app` ou `docker compose logs db` |
